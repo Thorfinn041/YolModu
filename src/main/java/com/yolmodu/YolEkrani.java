@@ -26,7 +26,7 @@ public class YolEkrani extends Screen {
 	}
 
 	private int solX() { return width / 2 - SUTUN * KARE / 2; }
-	private int ustY() { return height / 2 - 20; }
+	private int ustY() { return height / 2 - 10; }
 	private List<Block> secili() { return sekme == 0 ? Yol.ORTA : sekme == 1 ? Yol.KENAR : Yol.SUS; }
 
 	@Override
@@ -50,6 +50,17 @@ public class YolEkrani extends Screen {
 				rebuildWidgets();
 			});
 		}
+		String[] stiller = {"Köy", "Orta Çağ", "Taş"};
+		for (int i = 0; i < 3; i++) {
+			int no = i;
+			dugme(stiller[i], cx - 96 + i * 65, ust - 68, 62, () -> Yol.stil(no));
+		}
+		int sag = solX() + SUTUN * KARE + 4;
+		dugme("Köprü", sag, ust, 54, () -> {
+			Yol.kopru = !Yol.kopru;
+			Yol.genislikDegistir(0);
+		});
+		dugme("Liste", sag, ust + 22, 54, () -> Yol.listeAcik = !Yol.listeAcik);
 		dugme("-", cx - 100, ust - 24, 20, () -> Yol.genislikDegistir(-2));
 		dugme("+", cx - 20, ust - 24, 20, () -> Yol.genislikDegistir(2));
 		dugme("-", cx + 4, ust - 24, 20, () -> Yol.aralikDegistir(-1));
@@ -74,13 +85,14 @@ public class YolEkrani extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		super.extractRenderState(g, mouseX, mouseY, delta);
 		int ust = ustY(), cx = width / 2;
+		g.text(font, "Köprü: " + (Yol.kopru ? "açık" : "kapalı"), solX() + SUTUN * KARE + 4, ust + 48, 0xFFFFFFFF, true);
 		g.centeredText(font, "En: " + Yol.genislik, cx - 50, ust - 18, 0xFFFFFFFF);
 		g.centeredText(font, "Ara: " + Yol.aralik, cx + 54, ust - 18, 0xFFFFFFFF);
 
 		List<Block> secilenler = secili();
 		int bas = cx - secilenler.size() * 18 / 2;
 		for (int i = 0; i < secilenler.size(); i++)
-			g.item(new ItemStack(secilenler.get(i).asItem()), bas + i * 18, ust - 66);
+			g.item(new ItemStack(secilenler.get(i).asItem()), bas + i * 18, ust - 86);
 
 		for (int i = 0; i < SUTUN * SATIR; i++) {
 			int no = sayfa * SUTUN * SATIR + i;

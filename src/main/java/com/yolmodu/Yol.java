@@ -1,5 +1,6 @@
 package com.yolmodu;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -20,6 +21,11 @@ public final class Yol {
 	public static final List<Block> SUS = liste("oak_fence", "lantern");
 	public static int genislik = 5;
 	public static int aralik = 6;
+
+	public static boolean kopru = true;
+	public static boolean listeAcik = true;
+	// Kopru karari sutun basina bir kez verilir; ayak yapinca degismesin
+	private static final Map<Long, Boolean> BOSLUK = new HashMap<>();
 
 	private static final List<BlockPos> KOSELER = new ArrayList<>();
 	private static final Map<BlockPos, Block> HEDEF = new LinkedHashMap<>();
@@ -43,6 +49,32 @@ public final class Yol {
 	public static void temizle() {
 		KOSELER.clear();
 		HEDEF.clear();
+		BOSLUK.clear();
+	}
+
+	public static void stil(int no) {
+		String[][][] stiller = {
+				{{"dirt_path", "coarse_dirt"}, {"coarse_dirt", "cobblestone", "mossy_cobblestone"}, {"oak_fence", "lantern"}},
+				{{"cobblestone", "gravel", "andesite"}, {"stone_bricks", "mossy_stone_bricks"}, {"cobblestone_wall", "lantern"}},
+				{{"stone_bricks", "cracked_stone_bricks"}, {"polished_andesite"}, {"stone_brick_wall", "lantern"}}};
+		List<List<Block>> hedefListeler = List.of(ORTA, KENAR, SUS);
+		for (int i = 0; i < 3; i++) {
+			hedefListeler.get(i).clear();
+			hedefListeler.get(i).addAll(liste(stiller[no][i]));
+		}
+		hesapla();
+	}
+
+	private static boolean boslukta(int x, int y, int z) {
+		long k = BlockPos.asLong(x, y, z);
+		Boolean bilinen = BOSLUK.get(k);
+		if (bilinen != null) return bilinen;
+		var level = Minecraft.getInstance().level;
+		BlockPos alt = new BlockPos(x, y - 1, z);
+		if (level == null || !level.hasChunkAt(alt)) return false;
+		boolean sonuc = level.getBlockState(alt).canBeReplaced();
+		BOSLUK.put(k, sonuc);
+		return sonuc;
 	}
 
 	public static void geriAl() {
@@ -142,6 +174,10 @@ public final class Yol {
 					|| !sutunlar.containsKey(BlockPos.asLong(s[0], 0, s[2] - 1)));
 			List<Block> palet = kenarda ? KENAR : ORTA;
 			if (!palet.isEmpty()) HEDEF.put(new BlockPos(s[0], s[1], s[2]), sec(palet, s[0], s[2]));
+			if (kopru && kenarda && boslukta(s[0], s[1], s[2])) {
+				HEDEF.put(new BlockPos(s[0], s[1] + 1, s[2]), korkuluk());
+				if (Math.floorMod(s[0] + s[2], 5) == 0 && !KENAR.isEmpty()) ayakKoy(s[0], s[1], s[2]);
+			}
 		}
 
 		// Susler: iki kenara esit aralikla
@@ -164,6 +200,25 @@ public final class Yol {
 				}
 			}
 		}
+	}
+
+	private static Block korkuluk() {
+		for (Block b : SUS) {
+			if (!(b instanceof LanternBlock || b instanceof TorchBlock)) return b;
+		}
+		return liste("oak_fence").getFirst();
+	}
+
+	// Kopru ayagi: zemine kadar, en fazla 20 blok
+	private static void ayakKoy(int x, int y, int z) {
+		var level = Minecraft.getInstance().level;
+		List<BlockPos> ayak = new ArrayList<>();
+		for (int i = 1; i <= 20; i++) {
+			BlockPos p = new BlockPos(x, y - i, z);
+			if (!level.getBlockState(p).canBeReplaced() && !level.getBlockState(p).is(KENAR.getFirst())) break;
+			ayak.add(p);
+		}
+		for (BlockPos p : ayak) HEDEF.put(p, KENAR.getFirst());
 	}
 
 	// Once direk (cit/duvar), ustune isik (fener/mesale)

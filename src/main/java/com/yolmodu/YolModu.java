@@ -1,6 +1,20 @@
 package com.yolmodu;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -53,8 +67,58 @@ public class YolModu implements ClientModInitializer {
 			return InteractionResult.FAIL;
 		});
 
+		LevelRenderEvents.COLLECT_SUBMITS.register(YolModu::hayaletCiz);
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("yolmodu", "liste"), (g, delta) -> listeCiz(g));
 		LevelRenderEvents.BEFORE_GIZMOS.register(context -> ciz());
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> Yol.temizle());
+	}
+
+	// Eksik bloklari kucuk, gercek dokulu modeller olarak cizer
+	private static void hayaletCiz(LevelRenderContext context) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.level == null || client.player == null) return;
+		BlockPos oyuncu = client.player.blockPosition();
+		Vec3 kamera = context.levelState().cameraRenderState.pos;
+		PoseStack poz = context.poseStack();
+		int[] renkler = {-1, -1, -1, -1};
+
+		for (var giris : Yol.hedefler().entrySet()) {
+			BlockPos pos = giris.getKey();
+			if (pos.distSqr(oyuncu) > 48 * 48 || !client.level.getBlockState(pos).canBeReplaced()) continue;
+			BlockState hedef = giris.getValue().defaultBlockState();
+			List<BlockStateModelPart> parcalar = new ArrayList<>();
+			client.getModelManager().getBlockStateModelSet().get(hedef).collectParts(RandomSource.create(pos.asLong()), parcalar);
+
+			poz.pushPose();
+			poz.translate(pos.getX() - kamera.x + 0.2, pos.getY() - kamera.y + 0.2, pos.getZ() - kamera.z + 0.2);
+			poz.scale(0.6f, 0.6f, 0.6f);
+			context.submitNodeCollector().submitBlockModel(poz, layer -> RenderTypes.translucentMovingBlock(), true,
+					parcalar, null, renkler, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+			poz.popPose();
+		}
+	}
+
+	// Sol ustte kalan blok sayilari: yesil = envanterde yeterli
+	private static void listeCiz(GuiGraphicsExtractor g) {
+		Minecraft client = Minecraft.getInstance();
+		if (!Yol.listeAcik || client.level == null || client.player == null) return;
+		Map<Block, Integer> kalan = new LinkedHashMap<>();
+		Yol.hedefler().forEach((pos, blok) -> {
+			if (!client.level.getBlockState(pos).is(blok)) kalan.merge(blok, 1, Integer::sum);
+		});
+
+		int y = 4;
+		for (var giris : kalan.entrySet()) {
+			var esya = giris.getKey().asItem();
+			int elde = 0;
+			var envanter = client.player.getInventory();
+			for (int i = 0; i < envanter.getContainerSize(); i++) {
+				if (envanter.getItem(i).is(esya)) elde += envanter.getItem(i).getCount();
+			}
+			g.item(new ItemStack(esya), 4, y);
+			g.text(client.font, "x" + giris.getValue(), 24, y + 4, elde >= giris.getValue() ? 0xFF55FF55 : 0xFFFFFFFF, true);
+			y += 18;
+		}
 	}
 
 	// Baktigin seffaf blogun adini ekranin altina yazar
@@ -86,12 +150,9 @@ public class YolModu implements ClientModInitializer {
 			BlockState simdiki = client.level.getBlockState(pos);
 			if (simdiki.is(hedef)) continue; // dogru blok: hayalet kaybolur
 
-			int renk = hedef.defaultMapColor().col;
-			boolean yanlis = !simdiki.canBeReplaced();
-			int cerceve = yanlis ? 0xFFFF3030 : 0xFF000000 | renk;
-			int dolgu = yanlis ? 0x50FF0000 : 0x60000000 | renk;
-			Gizmos.cuboid(new AABB(pos).deflate(yanlis ? -0.005 : 0.05),
-					GizmoStyle.strokeAndFill(cerceve, 2.0f, dolgu));
+			if (simdiki.canBeReplaced()) continue; // bos yerler dokulu cizilir
+			Gizmos.cuboid(new AABB(pos).deflate(-0.005),
+					GizmoStyle.strokeAndFill(0xFFFF3030, 2.0f, 0x50FF0000));
 		}
 	}
 }
