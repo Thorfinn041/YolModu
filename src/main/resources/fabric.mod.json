@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "yolmodu",
+  "version": "1.0.0",
+  "name": "Yol Modu",
+  "environment": "client",
+  "entrypoints": { "client": ["com.yolmodu.YolModu"] },
+  "depends": { "fabricloader": ">=0.19.3", "minecraft": "~26.2", "java": ">=25", "fabric-api": "*" }
+}
